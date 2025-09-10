@@ -1,0 +1,53 @@
+.program gsck
+.side_set 1
+
+    set pins, 0b000 side 0      ; Set pins to known state
+    pull block      side 0      ; Pull in counter value for pwm cycle length
+    out y, 32       side 0
+    wait 1 gpio 9   side 0  [15]
+.wrap_target
+cont:
+    mov x, y        side 1  [8] ; Reset X to max count
+clock:
+    set pins, 0b111 side 1  [4] ; Rising edge clocks
+    set pins, 0b000 side 1  [3] ; Falling edge clocks
+    jmp x-- clock   side 1      ; Go until our counter value is gone
+done:
+    set x, 0        side 1      ;
+    pull noblock    side 1      ; Check to see if we were asked to stall, if not this will be zero
+    mov x, osr      side 1      ;
+    jmp !x cont     side 0  [15]; Continue cycle if we weren't asked to stall
+    wait 1 gpio 9   side 0  [15]; Wait for GSLAT to be high since we were asked to stall for data load
+.wrap
+
+
+% c-sdk {
+// this is a raw helper function for use by the user which sets up the GPIO output, and configures the SM to output on a particular pin
+
+#include "LED_Panel.h"
+
+void gsck_program_init(PIO pio, uint sm, uint offset) {
+    pio_gpio_init(pio, GSCKR);
+    pio_gpio_init(pio, GSCKG);
+    pio_gpio_init(pio, GSCKB);
+    pio_gpio_init(pio, BLANK);
+    //gpio_pull_up(GSCKR);
+    //gpio_pull_up(GSCKG);
+    //gpio_pull_up(GSCKB);
+    //gpio_pull_up(BLANK);
+
+    pio_sm_set_consecutive_pindirs(pio, sm, GSCKR, 4, true);
+
+    pio_sm_config c = gsck_program_get_default_config(offset);
+    sm_config_set_clkdiv(&c, 1);
+    //sm_config_set_out_pins(&c, GSCKR, 3);
+    //sm_config_set_in_pin_base(&c, GSLAT);
+    //sm_config_set_in_pin_count(&c, 1);
+    sm_config_set_set_pins(&c, GSCKR, 3);
+
+    sm_config_set_sideset(&c, 1, false, false);
+    sm_config_set_sideset_pin_base(&c, BLANK);
+    //sm_config_set_out_shift(&c, true, false, 32);
+    pio_sm_init(pio, sm, offset, &c);
+}
+%}

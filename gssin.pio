@@ -1,0 +1,36 @@
+.program gssin
+.side_set 1
+
+.wrap_target
+start:
+    pull block      side 0
+loop:
+    out pins, 8     side 0 [3]  ; Output 1 bit on each row
+    nop             side 1 [3]  ; let GSSCK set high for correct period
+    jmp !osre loop  side 0      ; Do the next 3 chunks in 32-bit word
+.wrap
+
+
+% c-sdk {
+// this is a raw helper function for use by the user which sets up the GPIO output, and configures the SM to output on a particular pin
+
+#include "LED_Panel.h"
+
+void gssin_program_init(PIO pio, uint sm, uint offset) {
+    for (uint x=GSSIN_start; x < GSSIN_cnt+1; x++) {
+        pio_gpio_init(pio, x);
+        //gpio_pull_up(x);
+    }
+    
+    pio_sm_set_consecutive_pindirs(pio, sm, GSSIN_start, GSSIN_cnt + 1, true);
+
+    pio_sm_config c = gssin_program_get_default_config(offset);
+    sm_config_set_clkdiv(&c, 1);
+    sm_config_set_out_pins(&c, GSSIN_start, GSSIN_cnt);
+    sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_TX);
+    sm_config_set_sideset(&c, 1, false, false);
+    sm_config_set_sideset_pin_base(&c, GSSCK);
+    sm_config_set_out_shift(&c, false, false, 32);
+    pio_sm_init(pio, sm, offset, &c);
+}
+%}
