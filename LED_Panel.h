@@ -35,6 +35,22 @@ typedef struct {
 #define CHIPS_PER_PANEL 4
 #define PANELS          2
 
+#define PIXEL_WORDCNT 9
+#define COLOR_OFFSET 3
+
+#define BLUE_OFFSET 0
+#define GREEN_OFFSET 3
+#define RED_OFFSET 6
+
+#define HEIGHT 32
+#define WIDTH 16
+
+#if HEIGHT*WIDTH != PANELS*256
+#error "HEIGHT and WIDTH must match pixel count of defined panels."
+#endif
+
+#define RGB_CYCLE_STEP 4
+
 // Pins
 #define GSSIN_start 0
 #define GSSIN_cnt   8
